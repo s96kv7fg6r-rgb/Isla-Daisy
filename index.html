@@ -14,8 +14,8 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #facc15;
-      --danger: #ef4444;
-      --safe: #38bdf8;
+      --ok: #4ade80;
+      --warn: #fbbf24;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
@@ -73,18 +73,67 @@
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(5, 8, 17, 0.86);
+      background: radial-gradient(circle at top, rgba(23, 37, 84, 0.96), rgba(5, 8, 17, 0.98));
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 20px;
-      gap: 12px;
+      gap: 11px;
     }
     .overlay.hidden { display: none; }
-    .overlay h1 { margin: 0; font-size: 1.5rem; }
-    .overlay p { margin: 0; max-width: 34ch; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    .hero-wrap {
+      width: 116px;
+      height: 116px;
+      border-radius: 999px;
+      padding: 4px;
+      background: linear-gradient(135deg, #facc15, #38bdf8);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hero-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      object-fit: cover;
+      object-position: 50% 20%;
+      background: #1e293b;
+      display: block;
+    }
+    .hero-fallback {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: #fde68a;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 2.2rem;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .overlay h1 { margin: 0; font-size: 1.45rem; line-height: 1.15; letter-spacing: -0.02em; }
+    .rules { margin: 0; max-width: 34ch; color: #cbd5e1; font-size: 0.9rem; line-height: 1.42; }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+    .chip {
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--warn);
+      text-decoration: none;
+    }
+    .chip.ok { color: var(--ok); border-color: rgba(74, 222, 128, 0.45); }
+    .btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
     .btn {
       border: 0;
       border-radius: 12px;
@@ -94,6 +143,13 @@
       background: var(--accent);
       color: #111827;
       cursor: pointer;
+    }
+    .btn.secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      font-size: 0.88rem;
+      padding: 11px 14px;
     }
     .dpad {
       display: grid;
@@ -130,9 +186,21 @@
       <canvas id="game" width="420" height="460"></canvas>
 
       <div id="overlay" class="overlay">
-        <h1 id="overlayTitle">Isla-Man vs Evil Bens</h1>
-        <p id="overlayText">Guide Isla through the maze, eat every Daisy, and grab glowing Daisies to stun the Evil Bens. Swipe or use the D-pad.</p>
-        <button id="startBtn" class="btn" type="button">Start Game</button>
+        <div class="hero-wrap">
+          <img id="heroFace" class="hero-img" alt="Isla" />
+          <div id="heroFallback" class="hero-fallback">I</div>
+        </div>
+        <h1 id="overlayTitle">Time to catch those Daisy's</h1>
+        <p id="overlayText" class="rules">Swipe or tap the D-pad to guide Isla, eat every Daisy, and grab big glowing Daisies to stun Evil Bens.</p>
+        <div class="chips">
+          <a id="chipIsla" class="chip" href="./Isla.png.png" target="_blank" rel="noopener">Isla: checking…</a>
+          <a id="chipDaisy" class="chip" href="./Daisy.png.png" target="_blank" rel="noopener">Daisy: checking…</a>
+          <a id="chipBen" class="chip" href="./Ben.png.png" target="_blank" rel="noopener">Ben: checking…</a>
+        </div>
+        <div class="btn-row">
+          <button id="startBtn" class="btn" type="button">Start Game</button>
+          <button id="retryFacesBtn" class="btn secondary" type="button">Reload Faces</button>
+        </div>
       </div>
     </main>
 
@@ -147,11 +215,10 @@
   </div>
 
   <script>
-    // Optional: upload cropped square PNGs to your repo and set paths here.
     const SPRITE_URLS = {
-      isla: null,
-      daisy: null,
-      ben: null
+      isla: "./Isla.png.png",
+      daisy: "./Daisy.png.png",
+      ben: "./Ben.png.png"
     };
 
     const TILE = 20;
@@ -193,11 +260,42 @@
     };
 
     const sprites = {};
-    for (const [k, url] of Object.entries(SPRITE_URLS)) {
-      if (!url) continue;
-      const img = new Image();
-      img.src = url;
-      img.onload = () => { sprites[k] = img; };
+    const heroFace = document.getElementById("heroFace");
+    const heroFallback = document.getElementById("heroFallback");
+    const chipMap = {
+      isla: document.getElementById("chipIsla"),
+      daisy: document.getElementById("chipDaisy"),
+      ben: document.getElementById("chipBen")
+    };
+
+    function loadSprites(bust = Date.now()) {
+      for (const [k, url] of Object.entries(SPRITE_URLS)) {
+        const chip = chipMap[k];
+        chip.classList.remove("ok");
+        chip.textContent = `${k[0].toUpperCase() + k.slice(1)}: checking…`;
+        const src = `${url}?t=${bust}`;
+
+        const img = new Image();
+        img.onload = () => {
+          sprites[k] = img;
+          chip.classList.add("ok");
+          chip.textContent = `${k[0].toUpperCase() + k.slice(1)}: photo ready`;
+          if (k === "isla") {
+            heroFace.src = src;
+            heroFace.style.display = "block";
+            heroFallback.style.display = "none";
+          }
+        };
+        img.onerror = () => {
+          delete sprites[k];
+          chip.textContent = `${k[0].toUpperCase() + k.slice(1)}: fallback`;
+          if (k === "isla") {
+            heroFace.style.display = "none";
+            heroFallback.style.display = "flex";
+          }
+        };
+        img.src = src;
+      }
     }
 
     const canvas = document.getElementById("game");
@@ -247,26 +345,18 @@
 
     function stepIsla() {
       const nd = DIRS[isla.nextDir];
-      if (nd && canMove(isla.x + nd.x, isla.y + nd.y, false)) {
-        isla.dir = isla.nextDir;
-      }
+      if (nd && canMove(isla.x + nd.x, isla.y + nd.y, false)) isla.dir = isla.nextDir;
       const d = DIRS[isla.dir];
       const nx = (isla.x + d.x + COLS) % COLS;
       const ny = isla.y + d.y;
-      if (canMove(nx, ny, false)) {
-        isla.x = nx;
-        isla.y = ny;
-      }
+      if (canMove(nx, ny, false)) { isla.x = nx; isla.y = ny; }
       const cell = map[isla.y][isla.x];
       if (cell === 0 || cell === 2) {
         map[isla.y][isla.x] = 3;
         daisysLeft--;
         score += cell === 2 ? 50 : 10;
         if (cell === 2) frightTimer = 8.0;
-        if (daisysLeft <= 0) {
-          score += 250;
-          resetLevel(true);
-        }
+        if (daisysLeft <= 0) { score += 250; resetLevel(true); }
       }
     }
 
@@ -290,7 +380,6 @@
           return frightTimer > 0 ? distB - distA : distA - distB;
         });
 
-        // Slight randomness so Bens don't all stack identically
         const pick = Math.random() < 0.22 ? choices[Math.floor(Math.random() * choices.length)] : choices[0];
         ben.dir = pick;
         const d = DIRS[pick];
@@ -304,8 +393,7 @@
         if (ben.x === isla.x && ben.y === isla.y) {
           if (frightTimer > 0) {
             score += 200;
-            ben.x = 10;
-            ben.y = 9;
+            ben.x = 10; ben.y = 9;
           } else {
             lives--;
             updateHud();
@@ -321,10 +409,32 @@
       }
     }
 
+    function drawCircularImage(img, cx, cy, radius, ringColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const size = Math.min(iw, ih);
+      const sx = (iw - size) / 2;
+      const sy = Math.max(0, (ih - size) * 0.18);
+      ctx.drawImage(img, sx, sy, size, size, cx - radius, cy - radius, radius * 2, radius * 2);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = ringColor;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawDaisy(cx, cy, big) {
       if (sprites.daisy) {
-        const s = big ? TILE * 1.15 : TILE * 0.72;
-        ctx.drawImage(sprites.daisy, cx - s / 2, cy - s / 2, s, s);
+        drawCircularImage(sprites.daisy, cx, cy, big ? TILE * 0.72 : TILE * 0.48, big ? "#facc15" : "#e2e8f0");
         return;
       }
       const r = big ? 7.5 : 4.2;
@@ -346,8 +456,7 @@
 
     function drawIsla(cx, cy) {
       if (sprites.isla) {
-        const s = TILE * 1.05;
-        ctx.drawImage(sprites.isla, cx - s / 2, cy - s / 2, s, s);
+        drawCircularImage(sprites.isla, cx, cy, TILE * 0.74, frightTimer > 0 ? "#38bdf8" : "#facc15");
         return;
       }
       const angles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -356,23 +465,10 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rot);
-      // Blonde hair halo
       ctx.fillStyle = "#d9a76a";
-      ctx.beginPath();
-      ctx.arc(0, 0, TILE * 0.48, 0, Math.PI * 2);
-      ctx.fill();
-      // Pac-mouth face
+      ctx.beginPath(); ctx.arc(0, 0, TILE * 0.48, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, TILE * 0.42, mouth, Math.PI * 2 - mouth);
-      ctx.closePath();
-      ctx.fill();
-      // Eye
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(1, -4.5, 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, TILE * 0.42, mouth, Math.PI * 2 - mouth); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
@@ -380,35 +476,22 @@
       const cx = ben.x * TILE + TILE / 2;
       const cy = ben.y * TILE + TILE / 2;
       if (sprites.ben) {
-        const s = TILE * 1.05;
-        ctx.drawImage(sprites.ben, cx - s / 2, cy - s / 2, s, s);
+        drawCircularImage(sprites.ben, cx, cy, TILE * 0.72, frightTimer > 0 ? "#38bdf8" : ben.color);
+        if (frightTimer > 0) {
+          ctx.save();
+          ctx.fillStyle = "rgba(37, 99, 235, 0.35)";
+          ctx.beginPath(); ctx.arc(cx, cy, TILE * 0.72, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
         return;
       }
       ctx.save();
       ctx.translate(cx, cy);
-      // Ghost/hoodie body
       ctx.fillStyle = frightTimer > 0 ? "#2563eb" : ben.color;
       ctx.beginPath();
       ctx.arc(0, -1, TILE * 0.43, Math.PI, 0);
-      ctx.lineTo(TILE * 0.43, TILE * 0.42);
-      ctx.lineTo(0, TILE * 0.26);
-      ctx.lineTo(-TILE * 0.43, TILE * 0.42);
-      ctx.closePath();
-      ctx.fill();
-      // Brown beanie
-      ctx.fillStyle = frightTimer > 0 ? "#60a5fa" : ben.beanie;
-      ctx.fillRect(-TILE * 0.36, -TILE * 0.48, TILE * 0.72, TILE * 0.22);
-      // Eyes
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(-3.5, -1, 2.7, 0, Math.PI * 2);
-      ctx.arc(3.5, -1, 2.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#090d1a";
-      ctx.beginPath();
-      ctx.arc(-3.5, -1, 1.3, 0, Math.PI * 2);
-      ctx.arc(3.5, -1, 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.lineTo(TILE * 0.43, TILE * 0.42); ctx.lineTo(0, TILE * 0.26); ctx.lineTo(-TILE * 0.43, TILE * 0.42);
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
@@ -435,7 +518,7 @@
     function endGame(title) {
       running = false;
       document.getElementById("overlayTitle").textContent = title;
-      document.getElementById("overlayText").textContent = `Final score: ${score}. Tap below to play again.`;
+      document.getElementById("overlayText").textContent = `Final score: ${score}. Swipe or tap the D-pad to guide Isla, eat every Daisy, and grab big glowing Daisies to stun Evil Bens.`;
       document.getElementById("startBtn").textContent = "Play Again";
       document.getElementById("overlay").classList.remove("hidden");
     }
@@ -444,7 +527,6 @@
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0);
       lastTime = ts;
-
       if (running) {
         mouthPhase += dt * 14;
         if (frightTimer > 0) frightTimer = Math.max(0, frightTimer - dt);
@@ -454,10 +536,7 @@
           tickAcc = 0;
           stepIsla();
           checkCollisions();
-          if (running) {
-            stepBens();
-            checkCollisions();
-          }
+          if (running) { stepBens(); checkCollisions(); }
           updateHud();
         }
       }
@@ -465,23 +544,14 @@
       requestAnimationFrame(loop);
     }
 
-    function setDir(d) {
-      if (DIRS[d]) isla.nextDir = d;
-    }
+    function setDir(d) { if (DIRS[d]) isla.nextDir = d; }
 
     document.querySelectorAll(".pad-btn[data-dir]").forEach(btn => {
-      btn.addEventListener("pointerdown", e => {
-        e.preventDefault();
-        setDir(btn.dataset.dir);
-      });
+      btn.addEventListener("pointerdown", e => { e.preventDefault(); setDir(btn.dataset.dir); });
     });
-
     window.addEventListener("keydown", e => {
-      const mapKey = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
-      if (mapKey[e.key]) {
-        e.preventDefault();
-        setDir(mapKey[e.key]);
-      }
+      const k = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" }[e.key];
+      if (k) { e.preventDefault(); setDir(k); }
     });
 
     let touchStart = null;
@@ -492,21 +562,21 @@
     canvas.addEventListener("touchend", e => {
       if (!touchStart) return;
       const t = e.changedTouches[0];
-      const dx = t.clientX - touchStart.x;
-      const dy = t.clientY - touchStart.y;
+      const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
       if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
-        if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? "right" : "left");
-        else setDir(dy > 0 ? "down" : "up");
+        setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
       }
       touchStart = null;
     }, { passive: true });
 
+    document.getElementById("retryFacesBtn").addEventListener("click", () => loadSprites(Date.now()));
     document.getElementById("startBtn").addEventListener("click", () => {
       resetLevel(false);
       running = true;
       document.getElementById("overlay").classList.add("hidden");
     });
 
+    loadSprites();
     resetLevel(false);
     requestAnimationFrame(loop);
   </script>
